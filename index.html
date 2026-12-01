@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>世界聖誕市集 × AI 素養連線小遊戲</title>
+  <style>
+    :root {
+      --bg: #fdf8f0;
+      --card: #ffffff;
+      --green: #156b54;
+      --green-light: #e6f4ef;
+      --red: #9b2226;
+      --red-light: #fdecec;
+      --gold: #d4a373;
+      --gold-light: #fcf3e8;
+      --ink: #2b2d2f;
+      --muted: #6c757d;
+      --border: #e5ddd0;
+      --shadow: 0 6px 20px rgba(21, 107, 84, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* Top HUD */
+    #hud {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--green); color: #fff;
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+    }
+    .hud-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .badge {
+      background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 999px; font-size: 0.85rem;
+    }
+    .badge-warn { background: #f4c430; color: #3a2a00; font-weight: 700; }
+    .hud-center { display: flex; align-items: center; gap: 16px; }
+    #timer {
+      font-size: 1.35rem; font-weight: 800; letter-spacing: 1px;
+      background: rgba(0,0,0,0.22); padding: 4px 14px; border-radius: 10px;
+    }
+    #timer.danger { background: var(--red); animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.06);} }
+    .hud-right { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; }
+    .mate-pill {
+      background: rgba(255,255,255,0.2); padding: 3px 9px; border-radius: 999px; font-size: 0.8rem;
+    }
+
+    /* Container */
+    .container { max-width: 1220px; margin: 0 auto; padding: 18px 20px 32px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px; box-shadow: var(--shadow);
+    }
+
+    /* Portal / Lobby */
+    .lobby-box { max-width: 720px; margin: 24px auto; text-align: center; }
+    .truck-tag {
+      display: inline-block; background: var(--gold-light); color: #7f4f24;
+      border: 1px solid var(--gold); padding: 4px 14px; border-radius: 999px;
+      font-weight: 700; font-size: 0.9rem; margin-bottom: 10px;
+    }
+    h1 { margin: 6px 0 10px; font-size: 1.8rem; color: var(--green); }
+    .subtitle { color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+    .team-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0;
+    }
+    .team-btn {
+      padding: 14px 10px; border-radius: 12px; border: 2px solid var(--border);
+      background: #fff; font-size: 1.05rem; font-weight: 700; color: var(--ink);
+      transition: all 0.15s;
+    }
+    .team-btn:hover { border-color: var(--green); background: var(--green-light); }
+    .team-btn.selected { border-color: var(--green); background: var(--green); color: #fff; }
+    .input-row { display: flex; gap: 10px; justify-content: center; margin: 16px 0; }
+    input[type="text"], input[type="url"] {
+      padding: 12px 14px; border-radius: 10px; border: 1.5px solid var(--border);
+      font-size: 1rem; width: 260px; outline: none;
+    }
+    input:focus { border-color: var(--green); }
+    .btn-primary {
+      background: var(--green); color: #fff; border: none; padding: 12px 26px;
+      border-radius: 10px; font-size: 1.05rem; font-weight: 700; transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--gold-light); color: #6b4226; border: 1.5px solid var(--gold);
+      padding: 10px 18px; border-radius: 10px; font-weight: 700;
+    }
+    .btn-danger {
+      background: var(--red); color: #fff; border: none; padding: 10px 18px;
+      border-radius: 10px; font-weight: 700;
+    }
+    .test-banner {
+      background: #fff8db; border: 1.5px solid #f4c430; color: #664d03;
+      padding: 10px 14px; border-radius: 10px; margin: 12px 0; font-weight: 600; font-size: 0.95rem;
+    }
+    .waiting-box {
+      margin-top: 18px; padding: 18px; background: var(--green-light);
+      border-radius: 12px; border: 1px dashed var(--green);
+    }
+
+    /* Engine 1: Hotspot */
+    .split-70-30 { display: grid; grid-template-columns: 7fr 3fr; gap: 18px; align-items: start; }
+    .img-stage {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+      border: 2px solid var(--border); background: #222; cursor: crosshair; user-select: none;
+    }
+    .img-stage img { display: block; width: 100%; height: auto; pointer-events: none; }
+    .hotspot-circle {
+      position: absolute; border: 3px solid #22c55e; background: rgba(34, 197, 94, 0.22);
+      border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
+    }
+    .hotspot-circle.missed {
+      border: 3px dashed #f97316; background: rgba(249, 115, 22, 0.2);
+    }
+    .hotspot-label {
+      position: absolute; top: -26px; left: 50%; transform: translateX(-50%);
+      background: #156b54; color: #fff; font-size: 0.75rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .wrong-x {
+      position: absolute; transform: translate(-50%, -50%);
+      color: #ef4444; font-size: 2rem; font-weight: 900; pointer-events: none;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .story-box {
+      background: var(--gold-light); border-left: 4px solid var(--gold);
+      padding: 12px 14px; border-radius: 8px; font-size: 0.95rem; line-height: 1.55; margin-bottom: 12px;
+    }
+    .found-list { max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .found-item {
+      background: var(--green-light); border-left: 4px solid var(--green);
+      padding: 8px 10px; border-radius: 8px; font-size: 0.88rem;
+    }
+
+    /* Engine 2: Text Audit */
+    .split-65-35 { display: grid; grid-template-columns: 6.5fr 3.5fr; gap: 18px; align-items: start; }
+    .email-header {
+      background: #f8f9fa; border-bottom: 1px solid var(--border);
+      padding: 12px 16px; border-radius: 12px 12px 0 0; font-size: 0.9rem; color: var(--muted);
+    }
+    .sentence-btn {
+      display: block; width: 100%; text-align: left; padding: 11px 14px; margin: 7px 0;
+      border-radius: 10px; border: 1.5px solid var(--border); background: #fff;
+      font-size: 1rem; line-height: 1.55; transition: all 0.15s; position: relative;
+    }
+    .sentence-btn:hover { border-color: var(--gold); background: var(--gold-light); }
+    .sentence-btn.marked {
+      border-color: var(--red); background: var(--red-light); font-weight: 600;
+    }
+    .picker-tag {
+      display: inline-block; background: var(--red); color: #fff; font-size: 0.75rem;
+      padding: 1px 7px; border-radius: 999px; margin-left: 8px; vertical-align: middle;
+    }
+
+    /* Engine 3A: Card Filter */
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0;
+    }
+    @media (max-width: 900px) { .cards-grid { grid-template-columns: repeat(2, 1fr); } }
+    .choice-card {
+      padding: 16px 14px; border-radius: 12px; border: 2px solid var(--border);
+      background: #fff; text-align: left; font-size: 0.98rem; line-height: 1.45;
+      min-height: 92px; display: flex; flex-direction: column; justify-content: space-between;
+      transition: all 0.15s;
+    }
+    .choice-card:hover { border-color: var(--green); }
+    .choice-card.picked {
+      border-color: var(--green); background: var(--green-light); box-shadow: 0 0 0 2px rgba(21,107,84,0.18);
+    }
+    .card-voters { font-size: 0.76rem; color: var(--green); font-weight: 700; margin-top: 8px; }
+
+    /* Engine 3B: Card Match */
+    .match-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 18px; }
+    .match-col { display: flex; flex-direction: column; gap: 10px; }
+    .match-card {
+      padding: 12px 14px; border-radius: 10px; border: 2px solid var(--border);
+      background: #fff; text-align: left; font-size: 0.95rem; line-height: 1.45; transition: all 0.15s;
+    }
+    .match-card:hover:not(:disabled) { border-color: var(--gold); background: var(--gold-light); }
+    .match-card.active { border-color: var(--green); background: var(--green-light); font-weight: 700; }
+    .match-card.matched { border-color: #22c55e; background: #ecfdf5; color: #166534; opacity: 0.85; cursor: default; }
+
+    /* End Screen */
+    .end-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+    @media (max-width: 900px) {
+      .split-70-30, .split-65-35, .end-grid { grid-template-columns: 1fr; }
+    }
+    .score-big { font-size: 3rem; font-weight: 900; color: var(--green); margin: 4px 0; }
+    .debrief-item {
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 0.92rem; line-height: 1.5;
+    }
+    .debrief-ok { background: #ecfdf5; border-left: 4px solid #22c55e; }
+    .debrief-miss { background: #fff7ed; border-left: 4px solid #f97316; }
+    .star-row { display: flex; gap: 6px; margin: 8px 0 14px; }
+    .star-btn {
+      font-size: 1.7rem; background: none; border: none; color: #d1d5db; padding: 0 2px;
+    }
+    .star-btn.on { color: #f59e0b; }
+
+    /* Toast / Cooldown */
+    #toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      background: #2b2d2f; color: #fff; padding: 10px 20px; border-radius: 999px;
+      font-weight: 600; z-index: 100; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+
+    /* Portal Links */
+    .portal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+    .portal-link {
+      display: block; text-decoration: none; color: var(--ink);
+      padding: 14px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: #fff; font-weight: 700; transition: all 0.15s;
+    }
+    .portal-link:hover { border-color: var(--green); background: var(--green-light); }
+  </style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <span id="hud-truck">餐車名稱</span>
+      <span id="hud-team" class="badge">第 1 組</span>
+      <span id="hud-test" class="badge badge-warn hidden">🔧 測試模式</span>
+    </div>
+    <div class="hud-center">
+      <div id="timer">03:00</div>
+      <div id="hud-progress" style="font-weight:700;">進度 0/0</div>
+    </div>
+    <div class="hud-right">
+      <div id="hud-mates"></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Portal (when no URL param) -->
+    <div id="view-portal" class="card lobby-box hidden">
+      <div class="truck-tag">🎄 世界聖誕市集 × AI 素養</div>
+      <h1>六台餐車獨立入口與取點工具</h1>
+      <p class="subtitle">老師可直接複製以下連結貼進虛擬市集的對應餐車；點進不同連結就會直接進入該國主題遊戲。</p>
+      <div class="portal-grid" id="portal-links"></div>
+    </div>
+
+    <!-- Coordinate Picker (?mode=picker) -->
+    <div id="view-picker" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h2 style="margin:0 0 10px; color:var(--green);">🎯 餐車一專用：點圖取座標小工具</h2>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <input type="url" id="picker-url" placeholder="貼上 Google 繪圖「發布到網路」後的圖片網址..." style="flex:1; min-width:260px;" />
+          <button class="btn-primary" id="picker-load-btn">載入圖片</button>
+          <label style="font-weight:700;">圈圈半徑：<span id="picker-r-val">6</span>%
+            <input type="range" id="picker-radius" min="3" max="15" step="0.5" value="6" />
+          </label>
+        </div>
+      </div>
+      <div class="split-70-30">
+        <div class="card" style="padding:12px;">
+          <div id="picker-stage" class="img-stage" style="min-height:320px; display:flex; align-items:center; justify-content:center; color:#aaa;">
+            <span>請先在上方貼上圖片網址並按「載入圖片」</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px;">已標記破綻（<span id="picker-count">0</span> / 10）</h3>
+          <p style="font-size:0.85rem; color:var(--muted); margin-top:0;">直接點擊左側圖片新增紅圈；點「刪除」可移除該點。</p>
+          <div id="picker-list" style="max-height:340px; overflow-y:auto; margin-bottom:14px;"></div>
+          <button class="btn-primary" id="picker-copy-btn" style="width:100%;">📋 一鍵複製全部座標（貼進試算表 C5）</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lobby -->
+    <div id="view-lobby" class="card lobby-box hidden">
+      <div class="truck-tag" id="lobby-tag">餐車</div>
+      <h1 id="lobby-title">載入中...</h1>
+      <p class="subtitle" id="lobby-desc"></p>
+
+      <div id="lobby-select">
+        <div style="font-weight:700; margin-bottom:6px;">步驟 1：選擇你們的組別</div>
+        <div class="team-grid" id="team-buttons"></div>
+        <div id="test-mode-hint" class="test-banner hidden">
+          🔧 這是你們自己設計的餐車！將進入「測試模式」，可正常試玩除錯，但不會寫入正式分數與互評。
+        </div>
+        <div style="font-weight:700; margin-top:14px;">步驟 2：輸入你的暱稱</div>
+        <div class="input-row">
+          <input type="text" id="nickname-input" placeholder="例如：阿明" maxlength="10" />
+          <button class="btn-primary" id="join-room-btn">進入組隊房間</button>
+        </div>
+      </div>
+
+      <div id="lobby-waiting" class="waiting-box hidden">
+        <h3 style="margin:0 0 8px; color:var(--green);">已進入 <span id="wait-team-name"></span> 房間！</h3>
+        <div style="margin-bottom:12px;">目前在線隊友：<span id="wait-mates" style="font-weight:700;"></span></div>
+        <p style="font-size:0.9rem; color:var(--muted); margin-bottom:14px;">等隊友都進來後，由任一位隊友按下「全員出發！」即可同步開始 3 分鐘計時。</p>
+        <button class="btn-primary" id="start-game-btn">🚀 全員出發！（限時 3 分鐘）</button>
+        <button class="btn-secondary" id="leave-room-btn" style="margin-left:8px;">重選組別</button>
+      </div>
+    </div>
+
+    <!-- Game Stage -->
+    <div id="view-game" class="hidden"></div>
+
+    <!-- End Screen -->
+    <div id="view-end" class="hidden">
+      <div class="end-grid">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <div style="font-weight:700; color:var(--muted);">本組最終戰績</div>
+              <div class="score-big"><span id="end-score">0</span> <span style="font-size:1.1rem;">分</span></div>
+              <div style="font-size:0.92rem; color:var(--muted);">耗時：<span id="end-time">0</span> 秒 ｜ <span id="end-sync-status">同步成績中...</span></div>
+            </div>
+            <button class="btn-secondary" id="replay-btn">🔄 重開新局</button>
+          </div>
+          <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+          <h3 style="margin:0 0 10px; color:var(--green);">📖 本關完整解密與正確知識</h3>
+          <div id="end-debrief-img" class="hidden" style="margin-bottom:12px;"></div>
+          <div id="end-debrief-list"></div>
+        </div>
+
+        <div class="card" id="review-card">
+          <h3 style="margin:0 0 6px; color:var(--green);">⭐ 給這台餐車打分數（個人互評）</h3>
+          <p style="font-size:0.88rem; color:var(--muted); margin-top:0;">每位隊友請各自送出星等，後台會自動平均給設計組！</p>
+          <div id="review-form">
+            <div style="font-weight:700;">1. AI 素養與文化深度（有沒有學到東西？）</div>
+            <div class="star-row" id="stars-ai"></div>
+
+            <div style="font-weight:700;">2. 好玩與巧思度（題目有沒有挑戰性與創意？）</div>
+            <div class="star-row" id="stars-fun"></div>
+
+            <div style="font-weight:700; margin-bottom:6px;">3. 一句話給設計組（選填）</div>
+            <input type="text" id="review-comment" placeholder="例如：六根手指藏超好！" style="width:100%; margin-bottom:14px;" maxlength="60" />
+            <button class="btn-primary" id="submit-review-btn" style="width:100%;">送出互評回饋</button>
+          </div>
+          <div id="review-done" class="hidden" style="padding:18px; background:var(--green-light); border-radius:12px; text-align:center; font-weight:700; color:var(--green);">
+            ✅ 感謝你的回饋！現在可以回到聖誕市集逛下一台餐車囉！
+          </div>
+          <div id="review-disabled" class="hidden test-banner">
+            🔧 測試模式不開放幫自己的餐車評分喔！
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getDatabase, ref, set, update, onValue, onDisconnect, runTransaction, remove
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ====== 1. 設定區（已填入你的獨立 Firebase 與 GAS 網址）======
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbx4-ojn-mDKw7dwXEngCWR9fzfweu-hh1-ju_eEvYuIO0f2dfAU06kAZ1nzE7VW4GguXQ/exec";
+    const firebaseConfig = {
+      apiKey: "AIzaSyBGpuiWDre2bLRluujlhJGOByNDsWd6N5E",
+      authDomain: "xmas-foodtrucks.firebaseapp.com",
+      databaseURL: "https://xmas-foodtrucks-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "xmas-foodtrucks",
+      storageBucket: "xmas-foodtrucks.firebasestorage.app",
+      messagingSenderId: "870773994599",
+      appId: "1:870773994599:web:15af03d78f9da5010d90c2",
+      measurementId: "G-SR9BLMHQ7E"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // ====== 2. 六台餐車設定 ======
+    const TRUCKS = {
+      truck1: { designTeam: 1, tag: "🇫🇷 餐車一｜AI 幻覺辨識", title: "法國聖誕大餐《AI 幻覺大家來找碴》", desc: "限時 3 分鐘！核對法國人敘述與照片，揪出所有不合理的地理、文化與 AI 視覺破綻（點錯冷卻 3 秒）。" },
+      truck2: { designTeam: 2, tag: "🇦🇺 餐車二｜演算法偏見", title: "澳洲夏日聖誕《幫 AI 校正南半球》", desc: "限時 3 分鐘！全組討論並選出所有符合南半球夏日聖誕的正確卡片（共 2 次提交機會）。" },
+      truck3: { designTeam: 3, tag: "🇩🇪 餐車三｜精準提示詞", title: "德國聖誕市集《AI 廚師聽不懂人話》", desc: "限時 3 分鐘！全組討論並選出最精準的 Prompt 指令積木，避免 AI 端出暗黑料理（共 2 次提交機會）。" },
+      truck4: { designTeam: 4, tag: "🍗 餐車四｜文本事實查核", title: "聖誕冷知識《誰在唬爛？》", desc: "限時 3 分鐘！點選文章中 AI 瞎掰的假典故句子，全組討論標記完後一次提交鑑定（誤判倒扣分）。" },
+      truck5: { designTeam: 5, tag: "🎅 餐車五｜AI 詐騙辨識", title: "芬蘭聖誕老人村《真假聖誕老人鑑定所》", desc: "限時 3 分鐘！點選這封聖誕老人回信中的釣魚詐騙陷阱句，全組標記完後一次提交鑑定（誤判倒扣分）。" },
+      truck6: { designTeam: 6, tag: "🌮 餐車六｜跨文化翻譯", title: "世界聖誕美食《AI 菜單翻譯災難》", desc: "限時 3 分鐘！分工點擊左欄「AI 荒謬直譯」與右欄「真實文化解釋」配對消除（小心右欄可能有干擾項！）。" }
+    };
+
+    const DURATION_SEC = 180; // 每關限時 3 分鐘
+    const params = new URLSearchParams(location.search);
+    const mode = params.get("mode");
+    const truckId = params.get("truck");
+
+    let truckData = null;
+    let engineType = "";
+    let selectedTeam = null;
+    let nickname = "";
+    let playerId = "p_" + Math.random().toString(36).slice(2, 9);
+    let roomRef = null;
+    let roomState = null;
+    let timerInterval = null;
+    let cooldownUntil = 0;
+    let localLeftPick = null; // for truck6
+    let aiStar = 5, funStar = 5;
+
+    // ====== 工具函式 ======
+    function showToast(msg, ms = 2200) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), ms);
+    }
+    function isTestMode() {
+      return selectedTeam && TRUCKS[truckId] && selectedTeam === TRUCKS[truckId].designTeam;
+    }
+    function getTeamName(n) { return `第 ${n} 組`; }
+
+    // ====== 3. 路由分流 ======
+    if (mode === "picker") {
+      initPicker();
+    } else if (!truckId || !TRUCKS[truckId]) {
+      initPortal();
+    } else {
+      initTruckLobby();
+    }
+
+    // ====== A. 入口總覽頁 ======
+    function initPortal() {
+      document.getElementById("view-portal").classList.remove("hidden");
+      const base = location.origin + location.pathname;
+      const box = document.getElementById("portal-links");
+      Object.entries(TRUCKS).forEach(([id, info]) => {
+        const a = document.createElement("a");
+        a.className = "portal-link";
+        a.href = `${base}?truck=${id}`;
+        a.innerHTML = `<div style="font-size:0.85rem;color:var(--green);">${info.tag}</div><div>${info.title}</div>`;
+        box.appendChild(a);
+      });
+      const p = document.createElement("a");
+      p.className = "portal-link";
+      p.style.gridColumn = "1 / -1";
+      p.style.background = "var(--gold-light)";
+      p.href = `${base}?mode=picker`;
+      p.innerHTML = `🎯 餐車一設計組專用：點圖取座標小工具（?mode=picker）`;
+      box.appendChild(p);
+    }
+
+    // ====== B. 餐車一點圖取座標小工具 ======
+    function initPicker() {
+      document.getElementById("view-picker").classList.remove("hidden");
+      const points = [];
+      const stage = document.getElementById("picker-stage");
+      const rInput = document.getElementById("picker-radius");
+      const rVal = document.getElementById("picker-r-val");
+      rInput.oninput = () => rVal.textContent = rInput.value;
+
+      document.getElementById("picker-load-btn").onclick = () => {
+        const url = document.getElementById("picker-url").value.trim();
+        if (!url) return showToast("請先貼上圖片網址！");
+        stage.innerHTML = `<img id="picker-img" src="${url}" alt="找碴圖片" />`;
+        renderPickerPoints();
+      };
+
+      stage.onclick = (e) => {
+        const img = document.getElementById("picker-img");
+        if (!img) return;
+        const rect = img.getBoundingClientRect();
+        const x = +(((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
+        const y = +(((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
+        const radius = Number(rInput.value);
+        points.push({ x, y, radius });
+        renderPickerPoints();
+      };
+
+      function renderPickerPoints() {
+        stage.querySelectorAll(".hotspot-circle").forEach(el => el.remove());
+        const list = document.getElementById("picker-list");
+        list.innerHTML = "";
+        document.getElementById("picker-count").textContent = points.length;
+
+        points.forEach((pt, idx) => {
+          const c = document.createElement("div");
+          c.className = "hotspot-circle";
+          c.style.borderColor = "#ef4444";
+          c.style.background = "rgba(239,68,68,0.22)";
+          c.style.left = pt.x + "%";
+          c.style.top = pt.y + "%";
+          c.style.width = (pt.radius * 2) + "%";
+          c.style.aspectRatio = "1 / 1";
+          c.innerHTML = `<span class="hotspot-label" style="background:#ef4444;">#${idx + 1}</span>`;
+          stage.appendChild(c);
+
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid var(--border); font-size:0.9rem;";
+          row.innerHTML = `<span><b>#${idx + 1}</b> X: ${pt.x}% , Y: ${pt.y}% , 半徑: ${pt.radius}%</span>`;
+          const del = document.createElement("button");
+          del.textContent = "刪除";
+          del.style.cssText = "border:none; background:var(--red-light); color:var(--red); padding:3px 8px; border-radius:6px; font-weight:700;";
+          del.onclick = () => { points.splice(idx, 1); renderPickerPoints(); };
+          row.appendChild(del);
+          list.appendChild(row);
+        });
+      }
+
+      document.getElementById("picker-copy-btn").onclick = () => {
+        if (!points.length) return showToast("尚未標記任何破綻點！");
+        const tsv = points.map(p => `${p.x}\t${p.y}\t${p.radius}`).join("\n");
+        navigator.clipboard.writeText(tsv).then(() => showToast("✅ 已複製！切回試算表點一下 C5 按 Ctrl+V 即可！"));
+      };
+    }
+
+    // ====== C. 餐車大廳與載入題庫 ======
+    async function initTruckLobby() {
+      const info = TRUCKS[truckId];
+      document.getElementById("view-lobby").classList.remove("hidden");
+      document.getElementById("lobby-tag").textContent = info.tag;
+      document.getElementById("lobby-title").textContent = info.title;
+      document.getElementById("lobby-desc").textContent = info.desc;
+
+      // 建立 6 顆組別按鈕
+      const grid = document.getElementById("team-buttons");
+      for (let i = 1; i <= 6; i++) {
+        const btn = document.createElement("button");
+        btn.className = "team-btn";
+        btn.textContent = `第 ${i} 組`;
+        btn.onclick = () => {
+          selectedTeam = i;
+          grid.querySelectorAll(".team-btn").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          document.getElementById("test-mode-hint").classList.toggle("hidden", !isTestMode());
+        };
+        grid.appendChild(btn);
+      }
+
+      // 載入 GAS 題庫
+      try {
+        const res = await fetch(`${GAS_URL}?truck=${truckId}`);
+        const json = await res.json();
+        if (json.status !== "ok") throw new Error(json.message);
+        truckData = json.data;
+        engineType = json.engine;
+      } catch (err) {
+        showToast("題庫載入失敗：" + err.message, 5000);
+      }
+
+      document.getElementById("join-room-btn").onclick = joinRoom;
+      document.getElementById("start-game-btn").onclick = startGame;
+      document.getElementById("leave-room-btn").onclick = () => location.reload();
+      document.getElementById("replay-btn").onclick = resetRoom;
+      initStarRating();
+    }
+
+    function joinRoom() {
+      if (!selectedTeam) return showToast("請先選擇組別！");
+      nickname = document.getElementById("nickname-input").value.trim();
+      if (!nickname) return showToast("請輸入你的暱稱！");
+      if (!truckData) return showToast("題庫還在載入中，請稍候...");
+
+      document.getElementById("lobby-select").classList.add("hidden");
+      document.getElementById("lobby-waiting").classList.remove("hidden");
+      document.getElementById("wait-team-name").textContent = getTeamName(selectedTeam);
+
+      const roomPath = `rooms/${truckId}/team${selectedTeam}`;
+      roomRef = ref(db, roomPath);
+      const myPlayerRef = ref(db, `${roomPath}/players/${playerId}`);
+      set(myPlayerRef, { name: nickname, joinedAt: Date.now() });
+      onDisconnect(myPlayerRef).remove();
+
+      onValue(roomRef, (snap) => {
+        roomState = snap.val() || {};
+        renderByRoomState();
+      });
+    }
+
+    function startGame() {
+      const sessionId = "s_" + Date.now();
+      update(roomRef, {
+        status: "playing",
+        sessionId,
+        startTime: Date.now(),
+        scoreSubmitted: false,
+        submittedBy: "",
+        attempts: 0,
+        finalScore: null,
+        timeSpent: null,
+        found: null,
+        selected: null,
+        matched: null,
+        penalty: 0,
+        seed: Math.floor(Math.random() * 100000)
+      });
+    }
+
+    function resetRoom() {
+      update(roomRef, {
+        status: "waiting",
+        scoreSubmitted: false,
+        submittedBy: "",
+        attempts: 0,
+        finalScore: null,
+        timeSpent: null,
+        found: null,
+        selected: null,
+        matched: null,
+        penalty: 0
+      });
+      document.getElementById("review-form").classList.remove("hidden");
+      document.getElementById("review-done").classList.add("hidden");
+    }
+
+    // ====== D. 狀態同步渲染 ======
+    function renderByRoomState() {
+      const players = Object.values(roomState.players || {});
+      const names = players.map(p => p.name).join("、") || nickname;
+      document.getElementById("wait-mates").textContent = names;
+
+      // 更新 HUD
+      document.getElementById("hud-truck").textContent = TRUCKS[truckId].title;
+      document.getElementById("hud-team").textContent = getTeamName(selectedTeam);
+      document.getElementById("hud-test").classList.toggle("hidden", !isTestMode());
+      document.getElementById("hud-mates").innerHTML = players.map(p => `<span class="mate-pill">${p.name}</span>`).join(" ");
+
+      const status = roomState.status || "waiting";
+      if (status === "waiting") {
+        clearInterval(timerInterval);
+        document.getElementById("hud").classList.add("hidden");
+        document.getElementById("view-lobby").classList.remove("hidden");
+        document.getElementById("view-game").classList.add("hidden");
+        document.getElementById("view-end").classList.add("hidden");
+      } else if (status === "playing") {
+        document.getElementById("hud").classList.remove("hidden");
+        document.getElementById("view-lobby").classList.add("hidden");
+        document.getElementById("view-game").classList.remove("hidden");
+        document.getElementById("view-end").classList.add("hidden");
+        startTimerLoop();
+        renderEngine();
+      } else if (status === "ended") {
+        clearInterval(timerInterval);
+        document.getElementById("hud").classList.remove("hidden");
+        document.getElementById("view-lobby").classList.add("hidden");
+        document.getElementById("view-game").classList.add("hidden");
+        document.getElementById("view-end").classList.remove("hidden");
+        renderEndScreen();
+      }
+    }
+
+    function startTimerLoop() {
+      clearInterval(timerInterval);
+      const tick = () => {
+        if (!roomState || roomState.status !== "playing") return;
+        const elapsed = Math.floor((Date.now() - roomState.startTime) / 1000);
+        const remain = Math.max(0, DURATION_SEC - elapsed);
+        const mm = String(Math.floor(remain / 60)).padStart(2, "0");
+        const ss = String(remain % 60).padStart(2, "0");
+        const tEl = document.getElementById("timer");
+        tEl.textContent = `${mm}:${ss}`;
+        tEl.classList.toggle("danger", remain <= 30);
+        if (remain <= 0) {
+          finishGame(DURATION_SEC);
+        }
+      };
+      tick();
+      timerInterval = setInterval(tick, 500);
+    }
+
+    // ====== E. 三大核心引擎 ======
+    function renderEngine() {
+      if (engineType === "hotspot") renderHotspotEngine();
+      else if (engineType === "text_audit") renderTextAuditEngine();
+      else if (engineType === "card_filter") renderCardFilterEngine();
+      else if (engineType === "card_match") renderCardMatchEngine();
+    }
+
+    // --- 引擎一：圖片熱區找碴 (Truck 1) ---
+    function renderHotspotEngine() {
+      const hotspots = truckData.hotspots || [];
+      const found = roomState.found || {};
+      const foundCount = Object.keys(found).length;
+      document.getElementById("hud-progress").textContent = `已找到 ${foundCount} / ${hotspots.length}`;
+
+      if (hotspots.length > 0 && foundCount >= hotspots.length) {
+        const elapsed = Math.min(DURATION_SEC, Math.floor((Date.now() - roomState.startTime) / 1000));
+        finishGame(elapsed);
+        return;
+      }
+
+      const stageWrap = document.getElementById("view-game");
+      if (!document.getElementById("hotspot-img")) {
+        stageWrap.innerHTML = `
+          <div class="split-70-30">
+            <div class="card" style="padding:12px;">
+              <div id="hotspot-stage" class="img-stage">
+                <img id="hotspot-img" src="${truckData.imageUrl || ''}" alt="法國聖誕晚餐找碴圖" />
+              </div>
+            </div>
+            <div class="card">
+              <div class="story-box"><b>📜 法國屋主的說法：</b><br>${truckData.story || "（尚未填寫誤導敘述）"}</div>
+              <h3 style="margin:0 0 10px; color:var(--green);">已發現破綻（<span id="hs-cnt">0</span>/${hotspots.length}）</h3>
+              <div id="hs-found-list" class="found-list"></div>
+            </div>
+          </div>`;
+
+        document.getElementById("hotspot-stage").onclick = (e) => {
+          if (Date.now() < cooldownUntil) return showToast("冷卻中，請等一下再點！");
+          const img = document.getElementById("hotspot-img");
+          const rect = img.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width) * 100;
+          const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+          const hit = hotspots.find(h => !found[h.id] && Math.hypot(x - h.x, y - h.y) <= (h.radius || 6));
+          if (hit) {
+            update(ref(db, `rooms/${truckId}/team${selectedTeam}/found`), {
+              [hit.id]: { by: nickname, at: Date.now() }
+            });
+            showToast(`🎯 找到破綻：${hit.name}！`);
+          } else {
+            cooldownUntil = Date.now() + 3000;
+            const mark = document.createElement("div");
+            mark.className = "wrong-x";
+            mark.textContent = "✕";
+            mark.style.left = x + "%";
+            mark.style.top = y + "%";
+            document.getElementById("hotspot-stage").appendChild(mark);
+            setTimeout(() => mark.remove(), 800);
+            showToast("❌ 這裡沒破綻！冷卻 3 秒...");
+          }
+        };
+      }
+
+      // 更新圈圈與右側清單
+      const stage = document.getElementById("hotspot-stage");
+      stage.querySelectorAll(".hotspot-circle").forEach(el => el.remove());
+      const list = document.getElementById("hs-found-list");
+      list.innerHTML = "";
+      document.getElementById("hs-cnt").textContent = foundCount;
+
+      hotspots.forEach(h => {
+        if (found[h.id]) {
+          const c = document.createElement("div");
+          c.className = "hotspot-circle";
+          c.style.left = h.x + "%"; c.style.top = h.y + "%";
+          c.style.width = ((h.radius || 6) * 2) + "%"; c.style.aspectRatio = "1/1";
+          c.innerHTML = `<span class="hotspot-label">${found[h.id].by} 找到</span>`;
+          stage.appendChild(c);
+
+          const item = document.createElement("div");
+          item.className = "found-item";
+          item.innerHTML = `<b>✅ ${h.name}</b>（${found[h.id].by}）<br>${h.explanation}`;
+          list.appendChild(item);
+        }
+      });
+    }
+
+    // --- 引擎二：文本抓漏 (Truck 4 & 5，討論後一次送出) ---
+    function renderTextAuditEngine() {
+      const items = truckData.items || [];
+      const selected = roomState.selected || {};
+      const pickedCount = Object.keys(selected).length;
+      document.getElementById("hud-progress").textContent = `已標記 ${pickedCount} 句可疑內容`;
+
+      const isEmail = truckId === "truck5";
+      const wrap = document.getElementById("view-game");
+      wrap.innerHTML = `
+        <div class="split-65-35">
+          <div class="card" style="padding:0; overflow:hidden;">
+            ${isEmail ? `<div class="email-header"><b>寄件人：</b>Santa Claus &lt;santa-official@northpole-gift.xyz&gt;<br><b>主旨：</b>🎄 來自芬蘭聖誕老人村的專屬回信！</div>` : `<div class="email-header"><b>📖 AI 科普百科：</b>請逐句查核，點擊你懷疑是 AI 瞎掰的假典故！</div>`}
+            <div style="padding:16px;" id="audit-sentences"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 8px; color:var(--green);">🔍 小組鑑定台</h3>
+            <p style="font-size:0.92rem; color:var(--muted); line-height:1.55;">
+              點擊左側句子即可全組同步標記（再點一次取消）。<br>
+              <b>注意：</b>本關採「討論後一次送出」，抓到假句加分、誤判正常句會倒扣 15 分！
+            </p>
+            <div style="font-size:1.1rem; font-weight:700; margin:14px 0;">目前已標記：<span style="color:var(--red);">${pickedCount}</span> 句</div>
+            <button class="btn-primary" id="audit-submit-btn" style="width:100%;">📩 全組討論完畢，提交鑑定！</button>
+          </div>
+        </div>`;
+
+      const box = document.getElementById("audit-sentences");
+      items.forEach((it, idx) => {
+        const btn = document.createElement("button");
+        const who = selected[idx];
+        btn.className = "sentence-btn" + (who ? " marked" : "");
+        btn.innerHTML = `${idx + 1}. ${it.text}` + (who ? `<span class="picker-tag">🚩 ${who} 標記</span>` : "");
+        btn.onclick = () => {
+          const path = ref(db, `rooms/${truckId}/team${selectedTeam}/selected/${idx}`);
+          who ? remove(path) : set(path, nickname);
+        };
+        box.appendChild(btn);
+      });
+
+      document.getElementById("audit-submit-btn").onclick = () => {
+        const elapsed = Math.min(DURATION_SEC, Math.floor((Date.now() - roomState.startTime) / 1000));
+        finishGame(elapsed);
+      };
+    }
+
+    // --- 引擎三 A：卡片共識篩選 (Truck 2 & 3，最多 2 次提交) ---
+    function renderCardFilterEngine() {
+      const items = truckData.items || [];
+      const selected = roomState.selected || {};
+      const attempts = roomState.attempts || 0;
+      const pickedCount = Object.keys(selected).length;
+      document.getElementById("hud-progress").textContent = `已選 ${pickedCount} 張｜剩餘提交：${2 - attempts} 次`;
+
+      const wrap = document.getElementById("view-game");
+      wrap.innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0; color:var(--green);">🃏 請全組討論並選出所有「正確」的卡片</h3>
+              <div style="font-size:0.9rem; color:var(--muted);">系統不會提示正確張數！全組最多有 2 次提交機會，第 1 次沒全對會提示誤差張數。</div>
+            </div>
+            <button class="btn-primary" id="filter-submit-btn">✅ 確認送出（已選 ${pickedCount} 張）</button>
+          </div>
+          <div class="cards-grid" id="filter-cards"></div>
+        </div>`;
+
+      const grid = document.getElementById("filter-cards");
+      items.forEach((it, idx) => {
+        const card = document.createElement("button");
+        const who = selected[idx];
+        card.className = "choice-card" + (who ? " picked" : "");
+        card.innerHTML = `<div>${it.text}</div><div class="card-voters">${who ? "✓ " + who + " 已選" : "點擊選擇"}</div>`;
+        card.onclick = () => {
+          const path = ref(db, `rooms/${truckId}/team${selectedTeam}/selected/${idx}`);
+          who ? remove(path) : set(path, nickname);
+        };
+        grid.appendChild(card);
+      });
+
+      document.getElementById("filter-submit-btn").onclick = () => {
+        let errors = 0;
+        items.forEach((it, idx) => {
+          const picked = Boolean(selected[idx]);
+          if (picked !== it.isCorrect) errors++;
+        });
+        const elapsed = Math.min(DURATION_SEC, Math.floor((Date.now() - roomState.startTime) / 1000));
+        if (errors === 0 || attempts >= 1) {
+          finishGame(elapsed);
+        } else {
+          update(roomRef, { attempts: attempts + 1 });
+          showToast(`⚠️ 還差一點！有 ${errors} 張選錯或漏選，快討論修正（剩最後 1 次機會）！`, 4000);
+        }
+      };
+    }
+
+    // --- 引擎三 B：左右點擊配對 (Truck 6) ---
+    function renderCardMatchEngine() {
+      const pairs = truckData.pairs || [];
+      const leftItems = pairs.filter(p => p.pairId > 0 && p.leftText);
+      const rightItems = [...pairs].filter(p => p.rightText);
+      // 依房間 seed 固定洗牌右欄
+      const seed = roomState.seed || 42;
+      rightItems.sort((a, b) => Math.sin(seed + a.rightText.length * 13) - Math.sin(seed + b.rightText.length * 13));
+
+      const matched = roomState.matched || {};
+      const matchedCount = Object.keys(matched).length;
+      document.getElementById("hud-progress").textContent = `已配對 ${matchedCount} / ${leftItems.length}`;
+
+      if (leftItems.length > 0 && matchedCount >= leftItems.length) {
+        const elapsed = Math.min(DURATION_SEC, Math.floor((Date.now() - roomState.startTime) / 1000));
+        finishGame(elapsed);
+        return;
+      }
+
+      const wrap = document.getElementById("view-game");
+      wrap.innerHTML = `
+        <div class="card">
+          <div style="margin-bottom:12px; color:var(--muted); font-size:0.92rem;">
+            先點左邊「AI 荒謬直譯」，再點右邊對應的「原文與真實文化解釋」即可全組同步消除！（配錯冷卻 3 秒並扣 5 分）
+          </div>
+          <div class="match-grid">
+            <div class="match-col" id="match-left"></div>
+            <div class="match-col" id="match-right"></div>
+          </div>
+        </div>`;
+
+      const lBox = document.getElementById("match-left");
+      const rBox = document.getElementById("match-right");
+
+      leftItems.forEach(item => {
+        const btn = document.createElement("button");
+        const done = matched[item.pairId];
+        btn.className = "match-card" + (done ? " matched" : (localLeftPick === item.pairId ? " active" : ""));
+        btn.disabled = Boolean(done);
+        btn.innerHTML = `<b>${item.leftText}</b>` + (done ? ` <span style="float:right;">✅ ${done.by}</span>` : "");
+        btn.onclick = () => {
+          localLeftPick = item.pairId;
+          renderCardMatchEngine();
+        };
+        lBox.appendChild(btn);
+      });
+
+      rightItems.forEach(item => {
+        const btn = document.createElement("button");
+        const done = item.pairId > 0 && matched[item.pairId];
+        btn.className = "match-card" + (done ? " matched" : "");
+        btn.disabled = Boolean(done);
+        btn.textContent = item.rightText;
+        btn.onclick = () => {
+          if (Date.now() < cooldownUntil) return showToast("冷卻中，請等一下再點！");
+          if (!localLeftPick) return showToast("請先點選左邊的菜名！");
+          if (item.pairId === localLeftPick) {
+            update(ref(db, `rooms/${truckId}/team${selectedTeam}/matched`), {
+              [item.pairId]: { by: nickname }
+            });
+            localLeftPick = null;
+            showToast("🎉 配對成功！");
+          } else {
+            cooldownUntil = Date.now() + 3000;
+            update(roomRef, { penalty: (roomState.penalty || 0) + 5 });
+            localLeftPick = null;
+            showToast("❌ 配錯了！扣 5 分並冷卻 3 秒");
+            renderCardMatchEngine();
+          }
+        };
+        rBox.appendChild(btn);
+      });
+    }
+
+    // ====== F. 計分與結算 ======
+    function calculateScore() {
+      if (engineType === "hotspot") {
+        const total = (truckData.hotspots || []).length || 1;
+        const found = Object.keys(roomState.found || {}).length;
+        return Math.round((found / total) * 100);
+      }
+      if (engineType === "text_audit") {
+        const items = truckData.items || [];
+        const sel = roomState.selected || {};
+        const fakes = items.filter(i => !i.isCorrect).length || 1;
+        let hit = 0, wrong = 0;
+        items.forEach((it, idx) => {
+          if (sel[idx]) {
+            if (!it.isCorrect) hit++; else wrong++;
+          }
+        });
+        return Math.max(0, Math.round((hit / fakes) * 100 - wrong * 15));
+      }
+      if (engineType === "card_filter") {
+        const items = truckData.items || [];
+        const sel = roomState.selected || {};
+        let correct = 0;
+        items.forEach((it, idx) => {
+          if (Boolean(sel[idx]) === it.isCorrect) correct++;
+        });
+        return Math.round((correct / (items.length || 1)) * 100);
+      }
+      if (engineType === "card_match") {
+        const total = (truckData.pairs || []).filter(p => p.pairId > 0).length || 1;
+        const done = Object.keys(roomState.matched || {}).length;
+        return Math.max(0, Math.round((done / total) * 100 - (roomState.penalty || 0)));
+      }
+      return 0;
+    }
+
+    function finishGame(timeSpent) {
+      if (roomState.status === "ended") return;
+      const finalScore = calculateScore();
+      update(roomRef, { status: "ended", finalScore, timeSpent });
+    }
+
+    function renderEndScreen() {
+      const score = roomState.finalScore ?? calculateScore();
+      const timeSpent = roomState.timeSpent ?? DURATION_SEC;
+      document.getElementById("end-score").textContent = score;
+      document.getElementById("end-time").textContent = timeSpent;
+
+      // 測試模式 vs 正式模式防重複送分
+      if (isTestMode()) {
+        document.getElementById("end-sync-status").textContent = "🔧 測試模式（不寫入正式總榜）";
+        document.getElementById("review-form").classList.add("hidden");
+        document.getElementById("review-disabled").classList.remove("hidden");
+      } else {
+        document.getElementById("review-disabled").classList.add("hidden");
+        if (roomState.scoreSubmitted) {
+          document.getElementById("end-sync-status").textContent = `✓ 已由 ${roomState.submittedBy || "隊友"} 同步寫入總榜`;
+        } else {
+          // 用 Firebase Transaction 搶旗，確保同組不論幾人只送 1 筆
+          const lockRef = ref(db, `rooms/${truckId}/team${selectedTeam}/scoreSubmitted`);
+          runTransaction(lockRef, (curr) => curr === true ? undefined : true).then((res) => {
+            if (res.committed) {
+              update(roomRef, { submittedBy: nickname });
+              fetch(GAS_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({
+                  action: "submitScore",
+                  truckId,
+                  teamName: getTeamName(selectedTeam),
+                  score,
+                  timeSpent,
+                  sessionId: roomState.sessionId || ""
+                })
+              }).catch(() => {});
+            }
+          });
+        }
+      }
+
+      renderDebrief();
+    }
+
+    // 渲染完整解密清單
+    function renderDebrief() {
+      const list = document.getElementById("end-debrief-list");
+      const imgWrap = document.getElementById("end-debrief-img");
+      list.innerHTML = "";
+      imgWrap.classList.add("hidden");
+
+      if (engineType === "hotspot") {
+        const found = roomState.found || {};
+        const hotspots = truckData.hotspots || [];
+        if (truckData.imageUrl) {
+          imgWrap.classList.remove("hidden");
+          imgWrap.innerHTML = `<div class="img-stage" id="debrief-stage"><img src="${truckData.imageUrl}" /></div>`;
+          const st = document.getElementById("debrief-stage");
+          hotspots.forEach(h => {
+            const c = document.createElement("div");
+            c.className = "hotspot-circle" + (found[h.id] ? "" : " missed");
+            c.style.left = h.x + "%"; c.style.top = h.y + "%";
+            c.style.width = ((h.radius || 6) * 2) + "%"; c.style.aspectRatio = "1/1";
+            c.innerHTML = `<span class="hotspot-label" style="background:${found[h.id] ? '#156b54' : '#f97316'};">${h.name}</span>`;
+            st.appendChild(c);
+          });
+        }
+        hotspots.forEach(h => {
+          const ok = Boolean(found[h.id]);
+          list.innerHTML += `<div class="debrief-item ${ok ? 'debrief-ok' : 'debrief-miss'}"><b>${ok ? '✅ 已找到' : '⚠️ 漏掉'}｜${h.name}</b><br>${h.explanation}</div>`;
+        });
+      } else if (engineType === "text_audit") {
+        const sel = roomState.selected || {};
+        (truckData.items || []).forEach((it, idx) => {
+          const picked = Boolean(sel[idx]);
+          const isFake = !it.isCorrect;
+          const ok = picked === isFake;
+          const tag = isFake ? (picked ? "✅ 成功抓出破綻" : "⚠️ 漏抓破綻") : (picked ? "❌ 誤判正常句" : "✅ 正確放行");
+          list.innerHTML += `<div class="debrief-item ${ok ? 'debrief-ok' : 'debrief-miss'}"><b>${tag}</b>：${it.text}${it.feedback ? `<br>💡 ${it.feedback}` : ""}</div>`;
+        });
+      } else if (engineType === "card_filter") {
+        const sel = roomState.selected || {};
+        (truckData.items || []).forEach((it, idx) => {
+          const picked = Boolean(sel[idx]);
+          const ok = picked === it.isCorrect;
+          const tag = it.isCorrect ? (picked ? "✅ 選對了" : "⚠️ 漏選正確卡") : (picked ? "❌ 誤選錯誤卡" : "✅ 成功避開");
+          list.innerHTML += `<div class="debrief-item ${ok ? 'debrief-ok' : 'debrief-miss'}"><b>${tag}</b>：${it.text}<br>💡 ${it.feedback}</div>`;
+        });
+      } else if (engineType === "card_match") {
+        const matched = roomState.matched || {};
+        (truckData.pairs || []).filter(p => p.pairId > 0).forEach(p => {
+          const ok = Boolean(matched[p.pairId]);
+          list.innerHTML += `<div class="debrief-item ${ok ? 'debrief-ok' : 'debrief-miss'}"><b>${ok ? '✅' : '⚠️'} ${p.leftText}</b> ➔ ${p.rightText}</div>`;
+        });
+      }
+    }
+
+    // ====== G. 互評星星 ======
+    function initStarRating() {
+      const build = (elId, getter, setter) => {
+        const box = document.getElementById(elId);
+        const draw = () => {
+          box.innerHTML = "";
+          for (let i = 1; i <= 5; i++) {
+            const b = document.createElement("button");
+            b.className = "star-btn" + (i <= getter() ? " on" : "");
+            b.textContent = "★";
+            b.onclick = () => { setter(i); draw(); };
+            box.appendChild(b);
+          }
+        };
+        draw();
+      };
+      build("stars-ai", () => aiStar, v => aiStar = v);
+      build("stars-fun", () => funStar, v => funStar = v);
+
+      document.getElementById("submit-review-btn").onclick = async () => {
+        const btn = document.getElementById("submit-review-btn");
+        btn.disabled = true;
+        btn.textContent = "送出中...";
+        try {
+          await fetch(GAS_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              action: "submitReview",
+              truckId,
+              teamName: getTeamName(selectedTeam),
+              reviewer: nickname,
+              aiStar,
+              funStar,
+              comment: document.getElementById("review-comment").value.trim()
+            })
+          });
+          document.getElementById("review-form").classList.add("hidden");
+          document.getElementById("review-done").classList.remove("hidden");
+          showToast("✅ 互評已寫入試算表！");
+        } catch (err) {
+          showToast("送出失敗，請重試");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "送出互評回饋";
+        }
+      };
+    }
+  </script>
+</body>
+</html>
